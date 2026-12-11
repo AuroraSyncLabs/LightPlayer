@@ -23,3 +23,17 @@ Last updated on 2026-12-11. The issues are the reference: this page sorts them.
 
 Other changes in the open areas, such as easing curves, targets or examples, are welcome too: open an issue first
 (see [Scope of contributions](../CONTRIBUTING.md#scope-of-contributions)).
+
+## After the EIP
+
+The three maintainers keep maintaining the light player and BleOTA after the EIP, as long as AuroraSync uses
+them in its firmware, under the same [rules](governance.md) and reply times.
+
+If AuroraSync stops using one of them, or no maintainer is left, its repository is archived after a last release,
+with a status report at the top of its README:
+
+- the last version and the ESP-IDF version it was tested with,
+- the open issues and the known limits,
+- how to fork it under its license.
+
+Published versions stay on the ESP Component Registry.
