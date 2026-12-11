@@ -65,3 +65,43 @@ firmware using it.
   move to a later MPL version (§10.2).
 - The maintainers hold the `AuroraSyncLabs` GitHub organization and the `aurorasynclabs` namespace on the
   ESP Component Registry.
+
+## BleOTA: Apache-2.0
+
+[BleOTA](https://github.com/AuroraSyncLabs/BleOTA) is a fork of Espressif's `ble_ota`, licensed under Apache-2.0.
+Most of its code is Espressif's, so its license follows upstream instead of the light player's. A modified copy
+can then ship closed, which MPL-2.0 prevents for the light player: we accept it to stay mergeable with upstream.
+
+| License    | Effect on BleOTA                                                                                                | Verdict  |
+|------------|-----------------------------------------------------------------------------------------------------------------|----------|
+| GPL        | AuroraSync's closed firmware, which links BleOTA, would have to be GPL                                          | Rejected |
+| MPL-2.0    | Only on our changes (Apache-2.0 §4): changed files would mix two licenses, and fixes could not go back upstream | Rejected |
+| MIT        | Only on our changes too, and without the patent grant of Apache-2.0 (§3)                                        | Rejected |
+| Apache-2.0 | Same as upstream: one license for every file, and fixes can go back upstream                                    | Chosen   |
+
+Its obligations are met as follows:
+
+- `LICENSE` and `ble_ota/license.txt` hold the full Apache-2.0 text. The second one ships in the registry package.
+- A file changed from upstream keeps its Espressif SPDX header and gets a `SPDX-FileContributor` line (§4(b)).
+- Upstream ships no `NOTICE` file, so there is none to carry (§4(d)).
+- Espressif keeps the copyright of its code, contributors keep theirs. Contributions arrive under Apache-2.0 (§5),
+  with no contributor license agreement.
+
+### Dependency check
+
+Checked against ESP-IDF v6.1 and the ESP Component Registry on 2026-12-11.
+
+| Dependency                                                            | Used by                           | License                         | Compatible |
+|-----------------------------------------------------------------------|-----------------------------------|---------------------------------|------------|
+| ESP-IDF `bt` (NimBLE host and port), `nvs_flash`, `log`, `esp_common` | `nimble_ota.c`                    | Apache-2.0                      | Yes        |
+| FreeRTOS kernel (ESP-IDF)                                             | `nimble_ota.c`                    | MIT                             | Yes        |
+| picolibc (default with GCC), newlib (with clang)                      | Every file (C library)            | BSD-style                       | Yes        |
+| `espressif/esp_encrypted_img`, `espressif/esp_secure_cert_mgr`        | Pre-encrypted OTA                 | Apache-2.0                      | Yes        |
+| mbed TLS (ESP-IDF, through `esp_encrypted_img`)                       | Pre-encrypted OTA                 | Apache-2.0 OR GPL-2.0-or-later  | Yes        |
+| `espressif/cmake_utilities`                                           | Build (component version)         | Apache-2.0                      | Not linked |
+| Unity (ESP-IDF `unity`)                                               | `test/` only                      | MIT                             | Yes        |
+| bleak, cryptography                                                   | `tools/ble_ota.py`, not published | MIT, Apache-2.0 OR BSD-3-Clause | Not linked |
+| Test runner and CI tools                                              | Test runner, CI                   | See the light player above      | Not linked |
+
+mbed TLS is taken under its Apache-2.0 option. Every other dependency is Apache-2.0, MIT or BSD-style: all can be
+combined with Apache-2.0 code, each keeping its own notices.

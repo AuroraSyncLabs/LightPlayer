@@ -40,6 +40,7 @@ idf.py add-dependency aurorasynclabs/aurorasync_light_player
 | API reference                  | [`aurorasync_light_player/include/lightplayer/`](aurorasync_light_player/include/lightplayer/)                                   |
 | Contributing                   | [`CONTRIBUTING.md`](CONTRIBUTING.md)                                                                                             |
 | Scope and license              | [`docs/scope.md`](docs/scope.md), [`docs/license.md`](docs/license.md)                                                           |
+| Governance and roadmap         | [`docs/governance.md`](docs/governance.md), [`docs/roadmap.md`](docs/roadmap.md)                                                 |
 | Testing and quality            | [`docs/quality/`](docs/quality/)                                                                                                 |
 | Reproducibility test           | [`protocol`](docs/reproducibility-test.md), [`report 2026-10-28`](docs/reproducibility-test/reproducibility-test-001.md)         |
 | Repository traffic             | [`traffic` branch](https://github.com/AuroraSyncLabs/LightPlayer/tree/traffic)                                                   |
