@@ -218,6 +218,12 @@ An issue is done when:
   For research tasks, findings, comparisons and final choices are documented with justifications.
 - **Issue updated & closed**: the issue has relevant comments and links to the pull request, then is closed.
 
+## Dependency updates
+
+Dependabot (`.github/dependabot.yml`) opens one pull request a month with the GitHub Actions updates,
+reviewed and merged like any other. The tools pinned in `ci.yml` (clang-format, gcovr, gitleaks and its
+checksum) are bumped by hand.
+
 ## Releases
 
 Releases are made by maintainers:
