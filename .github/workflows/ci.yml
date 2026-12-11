@@ -10,7 +10,7 @@ jobs:
     name: Format (clang-format)
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v7
       - name: Check formatting
         working-directory: aurorasync_light_player
@@ -24,7 +24,7 @@ jobs:
       # From gitleaks_8.30.1_checksums.txt, for gitleaks_8.30.1_linux_x64.tar.gz
       GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: Install gitleaks
@@ -46,7 +46,7 @@ jobs:
       # Findings allowed, from the baseline in docs/quality/. Lower it when you fix some.
       MAX_WARNINGS: 9
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Run idf.py clang-check
         shell: bash
         working-directory: aurorasync_light_player/examples/rampup_hold_rampdown
@@ -77,7 +77,7 @@ jobs:
             target: linux
             marker: host_test
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v7
       - name: Install the ESP-IDF CI requirements
         shell: bash
@@ -98,7 +98,7 @@ jobs:
         run: |
           . $IDF_PATH/export.sh
           pytest -m ${{ matrix.marker }} --target ${{ matrix.target }} --junitxml=report.xml
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: unit-test-report-${{ matrix.target }}
@@ -112,7 +112,7 @@ jobs:
           uvx gcovr==8.8 --filter src/ --txt --print-summary --html-title "Linux unit tests: $note" \
             --html-details coverage/index.html --cobertura coverage/coverage.xml test_apps
           echo "$note"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: matrix.target == 'linux'
         with:
           name: coverage-linux
@@ -127,7 +127,7 @@ jobs:
         example: [basic_blink, rampup_hold_rampdown]
         idf: [v6.1]
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: espressif/esp-idf-ci-action@v1
         with:
           esp_idf_version: ${{ matrix.idf }}
