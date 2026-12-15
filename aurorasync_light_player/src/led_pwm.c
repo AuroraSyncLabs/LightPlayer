@@ -9,11 +9,16 @@
 #include <stddef.h>
 #include <string.h>
 
+#include <esp_log.h>
 #include <freertos/FreeRTOS.h>
 
 #include <lightplayer/led_pwm.h>
 
 #include "led_pwm_port.h"
+
+static const char *TAG = "LightPlayer_LED_PWM";
+
+#define LOG_ERR(format, ...) ESP_LOGE(TAG, "%s: " format, __func__, ##__VA_ARGS__)
 
 static bool initialized = false;
 static led_pwm_level_t applied_levels[LED_PWM_CHANNEL_COUNT];
@@ -51,27 +56,45 @@ int led_pwm_init(void)
 int led_pwm_set_channel(led_pwm_channel_t channel, led_pwm_level_t level)
 {
     if (!initialized)
+    {
+        LOG_ERR("called before led_pwm_init()");
         return -EAGAIN;
+    }
     if ((int)channel < 0 || channel >= LED_PWM_CHANNEL_COUNT)
+    {
+        LOG_ERR("channel %d, expected 0 to %d", (int)channel, LED_PWM_CHANNEL_COUNT - 1);
         return -EINVAL;
+    }
     return apply_levels(channel, 1, &level);
 }
 
 int led_pwm_set_levels(const led_pwm_level_t levels[LED_PWM_CHANNEL_COUNT])
 {
     if (levels == NULL)
+    {
+        LOG_ERR("NULL levels");
         return -EINVAL;
+    }
     if (!initialized)
+    {
+        LOG_ERR("called before led_pwm_init()");
         return -EAGAIN;
+    }
     return apply_levels(0, LED_PWM_CHANNEL_COUNT, levels);
 }
 
 int led_pwm_get_levels(led_pwm_level_t levels[LED_PWM_CHANNEL_COUNT])
 {
     if (levels == NULL)
+    {
+        LOG_ERR("NULL levels");
         return -EINVAL;
+    }
     if (!initialized)
+    {
+        LOG_ERR("called before led_pwm_init()");
         return -EAGAIN;
+    }
     portENTER_CRITICAL(&applied_levels_lock);
     memcpy(levels, applied_levels, sizeof(applied_levels));
     portEXIT_CRITICAL(&applied_levels_lock);
