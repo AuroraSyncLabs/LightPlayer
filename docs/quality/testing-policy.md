@@ -57,7 +57,7 @@ Status on 2026-11-06: the 14 critical functions are tested.
 - Tests live in `aurorasync_light_player/test/test_<module>.c`, run by `test_apps/` (see `CONTRIBUTING.md`).
 - Names: `TEST_CASE("<expected behavior>", "[<module>]")`; integration tests also get the `[integration]` tag.
 - A new public function comes with its tests in the same pull request.
-- A bug fix starts with a test that fails before the fix; the case is logged as a regression.
+- A bug fix starts with a test that fails before the fix; the case is logged in [regressions.md](regressions.md).
 - Every test runs on QEMU and linux. A test calling `light_player_*` (`esp_timer`) or checking the LEDC
   driver is guarded with `#if !CONFIG_IDF_TARGET_LINUX`, after `#include <sdkconfig.h>`.
 - `light_player_module_init()` runs once per app: tests driving the player go through `test_player_setup()`
