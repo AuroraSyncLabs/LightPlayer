@@ -326,4 +326,68 @@ TEST_CASE("sequence cut off for 1 s catches up with the clock and ends on its ta
     TEST_ASSERT_EQUAL_UINT16_ARRAY(target.levels, levels, LED_PWM_CHANNEL_COUNT);
 }
 
+#define RAMP_MS 300
+
+static light_state_t off_state;
+static light_state_t red_state;
+
+/** Play the sequence of the rampup_hold_rampdown example, RAMP_MS per segment, from off. */
+static int64_t play_ramp_hold_ramp(void)
+{
+    light_seq_t seq = {.num_segments = 3, .loops = 1};
+    int64_t start_ms;
+
+    TEST_ASSERT_EQUAL_INT(0, light_control_init(&off_state));
+    red_state = off_state;
+    light_control_set_master(&red_state, true);
+    light_control_set_global(&red_state, 255, 255, 0, 0);
+    seq.segments[0] = (light_segment_t){red_state, RAMP_MS, EASE_SMOOTH};
+    seq.segments[1] = (light_segment_t){red_state, RAMP_MS, EASE_LINEAR};
+    seq.segments[2] = (light_segment_t){off_state, RAMP_MS, EASE_RELEASE};
+    active = off_state;
+    test_player_setup(step_sequence);
+    start_ms = now_ms();
+    TEST_ASSERT_EQUAL_INT(0, light_seq_start(&player, &seq, &off_state, start_ms));
+    light_player_schedule();
+    return start_ms;
+}
+
+static void assert_ended_off(void)
+{
+    uint8_t payload[LIGHT_STATE_PAYLOAD_SIZE];
+
+    TEST_ASSERT_FALSE(light_seq_is_active(&player));
+    TEST_ASSERT_EQUAL_INT(0, light_control_encode_state(&off_state, payload));
+    assert_payload(&active, payload);
+    assert_lit(0);
+}
+
+TEST_CASE("ramp up, hold and ramp down sequence holds red then ends off",
+          "[light_player][integration]")
+{
+    const int64_t start_ms = play_ramp_hold_ramp();
+    light_output_frame_t red;
+    led_pwm_level_t levels[LED_PWM_CHANNEL_COUNT];
+
+    TEST_ASSERT_EQUAL_INT(0, light_control_render(&red_state, &red));
+    delay_until(start_ms + (RAMP_MS * 3 / 2));
+    TEST_ASSERT_EQUAL_INT(0, led_pwm_get_levels(levels));
+    TEST_ASSERT_EQUAL_UINT16_ARRAY(red.levels, levels, LED_PWM_CHANNEL_COUNT);
+
+    delay_until(start_ms + (3 * RAMP_MS) + MARGIN_MS);
+    assert_ended_off();
+}
+
+TEST_CASE("stop to target mid-sequence ends on the final state within a few ticks",
+          "[light_player][integration]")
+{
+    const int64_t start_ms = play_ramp_hold_ramp();
+
+    delay_until(start_ms + (RAMP_MS * 3 / 2));
+    light_seq_request_stop(&player, LIGHT_SEQ_STOP_TO_TARGET);
+    light_player_schedule();
+    vTaskDelay(pdMS_TO_TICKS(MARGIN_MS));
+    assert_ended_off();
+}
+
 #endif
