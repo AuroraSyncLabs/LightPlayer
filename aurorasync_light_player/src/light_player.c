@@ -49,6 +49,11 @@ void light_player_module_init(light_player_step_fn_t step)
 
     assert(step != NULL);
     light_player_step = step;
+    if (light_player_timer != NULL)
+    {
+        ESP_LOGW(TAG, "light_player_module_init() called twice, step callback replaced");
+        return;
+    }
     ESP_ERROR_CHECK(esp_timer_create(&args, &light_player_timer));
     LOG_INF("Light player module initialized");
 }

@@ -21,6 +21,8 @@ typedef bool (*light_player_step_fn_t)(int64_t now_ms);
 /**
  * @brief Create the timer driving the light sequence player.
  *
+ * A second call keeps the timer and only replaces the step callback.
+ *
  * @param step Callback run on every timer tick, must not be NULL.
  */
 void light_player_module_init(light_player_step_fn_t step);
