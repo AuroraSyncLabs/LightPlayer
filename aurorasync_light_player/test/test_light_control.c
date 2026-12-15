@@ -399,6 +399,12 @@ TEST_CASE("each field is encoded at its offset", "[light_control]")
     TEST_ASSERT_EQUAL_HEX8_ARRAY(expected, payload, LIGHT_STATE_PAYLOAD_SIZE);
 }
 
+TEST_CASE("init and apply reject a NULL state", "[light_control]")
+{
+    TEST_ASSERT_EQUAL_INT(-EINVAL, light_control_init(NULL));
+    TEST_ASSERT_EQUAL_INT(-EINVAL, light_control_apply(NULL));
+}
+
 TEST_CASE("render and apply frame reject NULL arguments", "[light_control]")
 {
     light_state_t state = init_state();
