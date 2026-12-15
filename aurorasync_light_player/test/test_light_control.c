@@ -107,7 +107,18 @@ static void assert_brightness_monotonic(light_state_t state)
 
 TEST_CASE("empty command is rejected", "[light_control]")
 {
-    TEST_ASSERT_EQUAL_INT(-EMSGSIZE, light_control_validate_command(NULL, 0));
+    const uint8_t command[] = {LIGHT_CMD_SET_MASTER, 1};
+
+    TEST_ASSERT_EQUAL_INT(-EMSGSIZE, light_control_validate_command(command, 0));
+}
+
+/* Regression test for #31. */
+TEST_CASE("validate rejects a NULL payload", "[light_control]")
+{
+    const uint16_t lengths[] = {2, 5, 0};
+
+    for (size_t i = 0; i < sizeof(lengths) / sizeof(lengths[0]); i++)
+        TEST_ASSERT_EQUAL_INT(-EINVAL, light_control_validate_command(NULL, lengths[i]));
 }
 
 TEST_CASE("master command accepts valid values", "[light_control]")
