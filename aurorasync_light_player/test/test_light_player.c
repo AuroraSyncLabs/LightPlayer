@@ -9,6 +9,7 @@
 
 #if !CONFIG_IDF_TARGET_LINUX
 
+#include <errno.h>
 #include <limits.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -48,7 +49,7 @@ void test_player_setup(light_player_step_fn_t step)
 
     if (!initialized)
     {
-        light_player_module_init(record_step);
+        TEST_ASSERT_EQUAL_INT(0, light_player_module_init(record_step));
         initialized = true;
     }
     light_player_cancel();
@@ -109,6 +110,11 @@ TEST_CASE("step continuing N times runs N + 1 times, 10 ms apart", "[light_playe
     }
 }
 
+TEST_CASE("init rejects a NULL step", "[light_player]")
+{
+    TEST_ASSERT_EQUAL_INT(-EINVAL, light_player_module_init(NULL));
+}
+
 /* Regression test for #32. */
 TEST_CASE("second init keeps the timer and loses no memory", "[light_player]")
 {
@@ -117,7 +123,7 @@ TEST_CASE("second init keeps the timer and loses no memory", "[light_player]")
     test_player_setup(continue_n_times);
     steps_to_continue = 0;
     free_bytes = heap_caps_get_free_size(MALLOC_CAP_DEFAULT);
-    light_player_module_init(record_step);
+    TEST_ASSERT_EQUAL_INT(0, light_player_module_init(record_step));
     TEST_ASSERT_EQUAL_size_t(free_bytes, heap_caps_get_free_size(MALLOC_CAP_DEFAULT));
     light_player_schedule();
     vTaskDelay(pdMS_TO_TICKS(MARGIN_MS));

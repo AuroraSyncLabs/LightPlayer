@@ -5,7 +5,7 @@
 ** Source file driving the single light sequence player of the device
 */
 
-#include <assert.h>
+#include <errno.h>
 
 #include <esp_log.h>
 #include <esp_timer.h>
@@ -68,22 +68,33 @@ static void light_player_timer_cb(void *arg)
     }
 }
 
-void light_player_module_init(light_player_step_fn_t step)
+int light_player_module_init(light_player_step_fn_t step)
 {
     const esp_timer_create_args_t args = {
         .callback = light_player_timer_cb,
         .name = "light_player",
     };
+    esp_err_t err;
 
-    assert(step != NULL);
+    if (step == NULL)
+    {
+        ESP_LOGE(TAG, "light_player_module_init() called with a NULL step");
+        return -EINVAL;
+    }
     light_player_step = step;
     if (light_player_timer != NULL)
     {
         ESP_LOGW(TAG, "light_player_module_init() called twice, step callback replaced");
-        return;
+        return 0;
     }
-    ESP_ERROR_CHECK(esp_timer_create(&args, &light_player_timer));
+    err = esp_timer_create(&args, &light_player_timer);
+    if (err != ESP_OK)
+    {
+        ESP_LOGE(TAG, "esp_timer_create() failed: %s", esp_err_to_name(err));
+        return err == ESP_ERR_NO_MEM ? -ENOMEM : -EIO;
+    }
     LOG_INF("Light player module initialized");
+    return 0;
 }
 
 void light_player_schedule(void)

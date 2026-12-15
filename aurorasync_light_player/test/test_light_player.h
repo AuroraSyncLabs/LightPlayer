@@ -30,7 +30,7 @@ extern test_player_t test_player;
 /**
  * @brief Prepare the light player for a test.
  *
- * light_player_module_init() can only be called once per app run: the first call
+ * light_player_module_init() creates its timer once per app run: the first call
  * initializes the module with a step callback recording each step in test_player.
  * Every call then cancels the pending step, resets test_player and forwards the
  * next steps to step.

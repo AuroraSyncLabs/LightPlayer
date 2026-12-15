@@ -49,7 +49,8 @@ void app_main(void)
     light_control_set_global(&light_state_red, 255, 255, 0, 0);
 
     // Initialize the light player module with step function.
-    light_player_module_init(light_player_step_fn);
+    if (light_player_module_init(light_player_step_fn) < 0)
+        exit(1);
 
     // We initialize the sequence.
     light_seq_t light_sequence = {0};
