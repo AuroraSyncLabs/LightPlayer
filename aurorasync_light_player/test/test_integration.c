@@ -10,6 +10,7 @@
 #include <stdio.h>
 #include <unity.h>
 
+#include <esp_log.h>
 #include <sdkconfig.h>
 
 #include <lightplayer/led_pwm.h>
@@ -18,6 +19,8 @@
 #define FUZZ_PAYLOADS 10000
 #define FUZZ_SEED 35
 #define FUZZ_MAX_LEN 8
+
+#define LIGHT_CONTROL_TAG "LightPlayer_LIGHT_CONTROL"
 
 static const uint8_t opcodes[] = {
     LIGHT_CMD_SET_MASTER,       LIGHT_CMD_SET_GLOBAL,    LIGHT_CMD_SET_GLOBAL_BRIGHTNESS,
@@ -56,7 +59,10 @@ TEST_CASE("random commands keep a valid state below full duty",
     led_pwm_level_t levels[LED_PWM_CHANNEL_COUNT];
     light_state_t state;
     int accepted = 0;
+    const esp_log_level_t log_level = esp_log_level_get(LIGHT_CONTROL_TAG);
 
+    /* Each rejected payload logs a warning: about 9,500 lines. */
+    esp_log_level_set(LIGHT_CONTROL_TAG, ESP_LOG_ERROR);
     TEST_ASSERT_EQUAL_INT(0, light_control_init(&state));
     light_control_set_master(&state, true);
     TEST_ASSERT_EQUAL_INT(0, light_control_encode_state(&state, encoded));
@@ -82,6 +88,7 @@ TEST_CASE("random commands keep a valid state below full duty",
         TEST_ASSERT_EQUAL_UINT8(LIGHT_STATE_PAYLOAD_VERSION, encoded[0]);
         TEST_ASSERT_BITS_LOW(0xF8, encoded[1]);
     }
+    esp_log_level_set(LIGHT_CONTROL_TAG, log_level);
     printf("%d payloads: %d accepted, %d rejected\n", FUZZ_PAYLOADS, accepted,
            FUZZ_PAYLOADS - accepted);
 }

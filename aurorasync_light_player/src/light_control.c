@@ -10,6 +10,7 @@
 #include <stdint.h>
 #include <string.h>
 
+#include <esp_log.h>
 #include <sdkconfig.h>
 
 #include <lightplayer/led_pwm.h>
@@ -24,6 +25,12 @@
 #ifndef BIT
 #define BIT(n) (1U << (n))
 #endif
+
+static const char *TAG = "LightPlayer_LIGHT_CONTROL";
+
+/* Rejections only: the render and apply calls run 100 times per second during an animation. */
+#define LOG_ERR(format, ...) ESP_LOGE(TAG, "%s: " format, __func__, ##__VA_ARGS__)
+#define LOG_WRN(format, ...) ESP_LOGW(TAG, "%s: " format, __func__, ##__VA_ARGS__)
 
 #define LIGHT_CAL_SCALE 1000U
 #define LIGHT_LINEAR_MAX UINT16_MAX
@@ -293,7 +300,10 @@ static void mix_global(const light_state_t *state, led_pwm_level_t levels[LED_PW
 int light_control_init(light_state_t *state)
 {
     if (state == NULL)
+    {
+        LOG_ERR("NULL state");
         return -EINVAL;
+    }
     memset(state, 0, sizeof(*state));
     state->master_on = false;
     state->global_mode = true;
@@ -312,7 +322,10 @@ int light_control_init(light_state_t *state)
 int light_control_render(const light_state_t *state, light_output_frame_t *frame)
 {
     if (state == NULL || frame == NULL)
+    {
+        LOG_ERR("NULL argument (state %p, frame %p)", (const void *)state, (void *)frame);
         return -EINVAL;
+    }
     memset(frame, 0, sizeof(*frame));
     if (!state->master_on)
         return 0;
@@ -329,7 +342,10 @@ int light_control_render(const light_state_t *state, light_output_frame_t *frame
 int light_control_apply_frame(const light_output_frame_t *frame)
 {
     if (frame == NULL)
+    {
+        LOG_ERR("NULL frame");
         return -EINVAL;
+    }
     return led_pwm_set_levels(frame->levels);
 }
 
@@ -430,7 +446,10 @@ int light_control_encode_state(const light_state_t *state,
     uint8_t flags = 0;
 
     if (state == NULL || payload == NULL)
+    {
+        LOG_ERR("NULL argument (state %p, payload %p)", (const void *)state, (void *)payload);
         return -EINVAL;
+    }
     if (state->master_on)
         flags |= BIT(0);
     if (state->global_mode)
@@ -453,37 +472,79 @@ int light_control_encode_state(const light_state_t *state,
 }
 
 /**
+ * @brief Return the payload length of a LIGHT_COMMAND opcode, 0 for an unknown opcode.
+ */
+static uint16_t command_length(uint8_t opcode)
+{
+    switch (opcode)
+    {
+    case LIGHT_CMD_SET_MASTER:
+    case LIGHT_CMD_SET_GLOBAL_BRIGHTNESS:
+    case LIGHT_CMD_SET_FLAMEWARM:
+    case LIGHT_CMD_SET_SKYBLUE:
+    case LIGHT_CMD_SET_POLICY:
+        return 2;
+    case LIGHT_CMD_SET_GLOBAL_COLOR:
+        return 4;
+    case LIGHT_CMD_SET_GLOBAL:
+    case LIGHT_CMD_SET_RGB_STRIP:
+        return 5;
+    default:
+        return 0;
+    }
+}
+
+/**
+ * @brief Return the highest value accepted in the byte following an opcode.
+ */
+static uint8_t command_max_value(uint8_t opcode)
+{
+    switch (opcode)
+    {
+    case LIGHT_CMD_SET_MASTER:
+        return 1;
+    case LIGHT_CMD_SET_POLICY:
+        return LIGHT_MIX_POLICY_MAX_BRIGHTNESS;
+    default:
+        return UINT8_MAX;
+    }
+}
+
+/**
  * @brief Validate opcode, payload length and enum-like fields of a LIGHT_COMMAND.
  */
 int light_control_validate_command(const uint8_t *command, uint16_t len)
 {
+    uint16_t expected;
+
     if (command == NULL)
-        return -EINVAL;
-    if (len == 0)
-        return -EMSGSIZE;
-    switch (command[0])
     {
-    case LIGHT_CMD_SET_MASTER:
-        if (len != 2)
-            return -EMSGSIZE;
-        return command[1] <= 1 ? 0 : -EINVAL;
-    case LIGHT_CMD_SET_POLICY:
-        if (len != 2)
-            return -EMSGSIZE;
-        return command[1] <= LIGHT_MIX_POLICY_MAX_BRIGHTNESS ? 0 : -EINVAL;
-    case LIGHT_CMD_SET_GLOBAL_BRIGHTNESS:
-    case LIGHT_CMD_SET_FLAMEWARM:
-    case LIGHT_CMD_SET_SKYBLUE:
-        return len == 2 ? 0 : -EMSGSIZE;
-    case LIGHT_CMD_SET_GLOBAL_COLOR:
-        return len == 4 ? 0 : -EMSGSIZE;
-    case LIGHT_CMD_SET_RGB_STRIP:
-        return len == 5 ? 0 : -EMSGSIZE;
-    case LIGHT_CMD_SET_GLOBAL:
-        return len == 5 ? 0 : -EMSGSIZE;
-    default:
+        LOG_ERR("NULL payload, length %u", len);
         return -EINVAL;
     }
+    if (len == 0)
+    {
+        LOG_WRN("empty payload");
+        return -EMSGSIZE;
+    }
+    expected = command_length(command[0]);
+    if (expected == 0)
+    {
+        LOG_WRN("unknown opcode 0x%02x, length %u", command[0], len);
+        return -EINVAL;
+    }
+    if (len != expected)
+    {
+        LOG_WRN("opcode 0x%02x length %u, expected %u", command[0], len, expected);
+        return -EMSGSIZE;
+    }
+    if (command[1] > command_max_value(command[0]))
+    {
+        LOG_WRN("opcode 0x%02x value %u, expected at most %u", command[0], command[1],
+                command_max_value(command[0]));
+        return -EINVAL;
+    }
+    return 0;
 }
 
 /**
