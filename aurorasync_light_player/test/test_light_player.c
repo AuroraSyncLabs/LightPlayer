@@ -14,6 +14,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include <esp_heap_caps.h>
 #include <esp_log.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
@@ -106,6 +107,21 @@ TEST_CASE("step continuing N times runs N + 1 times, 10 ms apart", "[light_playe
         TEST_ASSERT_GREATER_OR_EQUAL_INT(
             STEP_INTERVAL_MS, (int)(test_player.stamps_ms[i] - test_player.stamps_ms[i - 1]));
     }
+}
+
+/* Regression test for #32. */
+TEST_CASE("second init keeps the timer and loses no memory", "[light_player]")
+{
+    size_t free_bytes;
+
+    test_player_setup(continue_n_times);
+    steps_to_continue = 0;
+    free_bytes = heap_caps_get_free_size(MALLOC_CAP_DEFAULT);
+    light_player_module_init(record_step);
+    TEST_ASSERT_EQUAL_size_t(free_bytes, heap_caps_get_free_size(MALLOC_CAP_DEFAULT));
+    light_player_schedule();
+    vTaskDelay(pdMS_TO_TICKS(MARGIN_MS));
+    TEST_ASSERT_EQUAL_INT(1, test_player.calls);
 }
 
 TEST_CASE("cancel stops the pending steps", "[light_player]")
