@@ -124,6 +124,25 @@ TEST_CASE("start from frame eases out of the given frame", "[light_sequence]")
                               player.current_frame.levels[LED_PWM_CHANNEL_RGB_RED]);
 }
 
+TEST_CASE("step rejects NULL arguments", "[light_sequence]")
+{
+    light_seq_t seq = one_segment_to_red(1000);
+
+    TEST_ASSERT_EQUAL_INT(0, light_seq_start(&player, &seq, &off, 0));
+    TEST_ASSERT_FALSE(light_seq_step(NULL, 500, &active));
+    TEST_ASSERT_FALSE(light_seq_step(&player, 500, NULL));
+}
+
+TEST_CASE("stop with an invalid phase keeps the sequence running", "[light_sequence]")
+{
+    light_seq_t seq = one_segment_to_red(1000);
+
+    TEST_ASSERT_EQUAL_INT(0, light_seq_start(&player, &seq, &off, 0));
+    light_seq_request_stop(&player, LIGHT_SEQ_IDLE);
+    TEST_ASSERT_TRUE(light_seq_step(&player, 500, &active));
+    TEST_ASSERT_TRUE(light_seq_is_active(&player));
+}
+
 TEST_CASE("rollback stop restores the origin", "[light_sequence]")
 {
     light_seq_t seq = one_segment_to_red(1000);

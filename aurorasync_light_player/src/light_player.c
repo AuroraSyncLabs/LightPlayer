@@ -5,7 +5,7 @@
 ** Source file driving the single light sequence player of the device
 */
 
-#include <assert.h>
+#include <errno.h>
 
 #include <esp_log.h>
 #include <esp_timer.h>
@@ -25,6 +25,34 @@ static esp_timer_handle_t light_player_timer;
 static light_player_step_fn_t light_player_step;
 
 /**
+ * @brief Arm the timer for one step, logging a failure.
+ *
+ * @param timeout_us Delay before the step, in microseconds
+ */
+static void light_player_arm(uint64_t timeout_us)
+{
+    const esp_err_t err = esp_timer_start_once(light_player_timer, timeout_us);
+
+    if (err != ESP_OK)
+    {
+        ESP_LOGE(TAG, "esp_timer_start_once() failed: %s", esp_err_to_name(err));
+    }
+}
+
+/**
+ * @brief Disarm the timer, logging a failure. A timer that is not armed is not an error.
+ */
+static void light_player_disarm(void)
+{
+    const esp_err_t err = esp_timer_stop(light_player_timer);
+
+    if (err != ESP_OK && err != ESP_ERR_INVALID_STATE)
+    {
+        ESP_LOGE(TAG, "esp_timer_stop() failed: %s", esp_err_to_name(err));
+    }
+}
+
+/**
  * @brief Step the player and re-arm the timer until the sequence is over.
  *
  * @param arg Unused
@@ -36,21 +64,37 @@ static void light_player_timer_cb(void *arg)
     (void)arg;
     if (light_player_step(now))
     {
-        esp_timer_start_once(light_player_timer, LIGHT_PLAYER_UPDATE_INTERVAL_US);
+        light_player_arm(LIGHT_PLAYER_UPDATE_INTERVAL_US);
     }
 }
 
-void light_player_module_init(light_player_step_fn_t step)
+int light_player_module_init(light_player_step_fn_t step)
 {
     const esp_timer_create_args_t args = {
         .callback = light_player_timer_cb,
         .name = "light_player",
     };
+    esp_err_t err;
 
-    assert(step != NULL);
+    if (step == NULL)
+    {
+        ESP_LOGE(TAG, "light_player_module_init() called with a NULL step");
+        return -EINVAL;
+    }
     light_player_step = step;
-    ESP_ERROR_CHECK(esp_timer_create(&args, &light_player_timer));
+    if (light_player_timer != NULL)
+    {
+        ESP_LOGW(TAG, "light_player_module_init() called twice, step callback replaced");
+        return 0;
+    }
+    err = esp_timer_create(&args, &light_player_timer);
+    if (err != ESP_OK)
+    {
+        ESP_LOGE(TAG, "esp_timer_create() failed: %s", esp_err_to_name(err));
+        return err == ESP_ERR_NO_MEM ? -ENOMEM : -EIO;
+    }
     LOG_INF("Light player module initialized");
+    return 0;
 }
 
 void light_player_schedule(void)
@@ -60,8 +104,8 @@ void light_player_schedule(void)
         ESP_LOGE(TAG, "light_player_schedule() called before light_player_module_init()");
         return;
     }
-    esp_timer_stop(light_player_timer);
-    esp_timer_start_once(light_player_timer, 0);
+    light_player_disarm();
+    light_player_arm(0);
 }
 
 void light_player_cancel(void)
@@ -71,5 +115,5 @@ void light_player_cancel(void)
         ESP_LOGE(TAG, "light_player_cancel() called before light_player_module_init()");
         return;
     }
-    esp_timer_stop(light_player_timer);
+    light_player_disarm();
 }

@@ -24,6 +24,16 @@ Testing effort goes there first. The other 17 public functions are setters and h
 | Light output: colors, smoothness, flicker | Manual, on an ESP32-C6 board with the examples, before each release | No: needs eyes or an oscilloscope |
 | Examples | Build for IDF v6.1 | Yes, CI |
 
+## Integration tests
+
+`aurorasync_light_player/test/test_integration.c` chains the public calls of each flow like an application does,
+next to the [resilience scenarios](resilience.md):
+
+| Flow | Tests | Targets |
+|---|---|---|
+| Command to light: `light_control_init()`, then for each payload `validate_command`, `apply_command`, `apply`, `led_pwm_get_levels` and `encode_state` | `master on and red commands light red with FlameWarm`, `rejected commands keep the state payload and the LEDs`, `master off command switches the LEDs off and keeps the color`, `LEDs follow the mode of the last command` | QEMU, linux |
+| Animation: the `rampup_hold_rampdown` example sequence, played by `light_player.c` through `esp_timer` | `ramp up, hold and ramp down sequence holds red then ends off`, `stop to target mid-sequence ends on the final state within a few ticks` | QEMU |
+
 ## Coverage target
 
 - **Critical path: 100% of the 14 functions**, each with a nominal case and at least one error or edge case.
@@ -47,7 +57,7 @@ Status on 2026-11-06: the 14 critical functions are tested.
 - Tests live in `aurorasync_light_player/test/test_<module>.c`, run by `test_apps/` (see `CONTRIBUTING.md`).
 - Names: `TEST_CASE("<expected behavior>", "[<module>]")`; integration tests also get the `[integration]` tag.
 - A new public function comes with its tests in the same pull request.
-- A bug fix starts with a test that fails before the fix; the case is logged as a regression.
+- A bug fix starts with a test that fails before the fix; the case is logged in [regressions.md](regressions.md).
 - Every test runs on QEMU and linux. A test calling `light_player_*` (`esp_timer`) or checking the LEDC
   driver is guarded with `#if !CONFIG_IDF_TARGET_LINUX`, after `#include <sdkconfig.h>`.
 - `light_player_module_init()` runs once per app: tests driving the player go through `test_player_setup()`

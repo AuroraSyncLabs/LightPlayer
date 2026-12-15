@@ -7,10 +7,13 @@
 #include <errno.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <string.h>
 #include <unity.h>
 
 #include <lightplayer/led_pwm.h>
 #include <lightplayer/light_control.h>
+
+#include "test_log.h"
 
 #define LIT(channel) (1U << (channel))
 #define RGB_STRIP                                                                                  \
@@ -107,7 +110,43 @@ static void assert_brightness_monotonic(light_state_t state)
 
 TEST_CASE("empty command is rejected", "[light_control]")
 {
-    TEST_ASSERT_EQUAL_INT(-EMSGSIZE, light_control_validate_command(NULL, 0));
+    const uint8_t command[] = {LIGHT_CMD_SET_MASTER, 1};
+
+    TEST_ASSERT_EQUAL_INT(-EMSGSIZE, light_control_validate_command(command, 0));
+}
+
+/* Regression test for #31. */
+TEST_CASE("validate rejects a NULL payload", "[light_control]")
+{
+    const uint16_t lengths[] = {2, 5, 0};
+
+    for (size_t i = 0; i < sizeof(lengths) / sizeof(lengths[0]); i++)
+        TEST_ASSERT_EQUAL_INT(-EINVAL, light_control_validate_command(NULL, lengths[i]));
+}
+
+/** Validate a command and return the log lines it printed. */
+static const char *validate_log(const uint8_t *command, uint16_t len)
+{
+    test_log_start();
+    light_control_validate_command(command, len);
+    return test_log_stop();
+}
+
+TEST_CASE("only rejected commands log, with the reason", "[light_control]")
+{
+    const uint8_t accepted[] = {LIGHT_CMD_SET_MASTER, 1};
+    const uint8_t too_short[] = {LIGHT_CMD_SET_GLOBAL, 1, 2};
+    const char *log_text;
+
+    TEST_ASSERT_EQUAL_STRING("", validate_log(accepted, sizeof(accepted)));
+    log_text = validate_log(too_short, sizeof(too_short));
+    TEST_ASSERT_NOT_NULL(strstr(log_text, "W ("));
+    TEST_ASSERT_NOT_NULL(
+        strstr(log_text, "light_control_validate_command: opcode 0x02 length 3, expected 5"));
+    log_text = validate_log(NULL, 2);
+    TEST_ASSERT_NOT_NULL(strstr(log_text, "E ("));
+    TEST_ASSERT_NOT_NULL(
+        strstr(log_text, "light_control_validate_command: NULL payload, length 2"));
 }
 
 TEST_CASE("master command accepts valid values", "[light_control]")
@@ -358,6 +397,12 @@ TEST_CASE("each field is encoded at its offset", "[light_control]")
 
     TEST_ASSERT_EQUAL_INT(0, light_control_encode_state(&state, payload));
     TEST_ASSERT_EQUAL_HEX8_ARRAY(expected, payload, LIGHT_STATE_PAYLOAD_SIZE);
+}
+
+TEST_CASE("init and apply reject a NULL state", "[light_control]")
+{
+    TEST_ASSERT_EQUAL_INT(-EINVAL, light_control_init(NULL));
+    TEST_ASSERT_EQUAL_INT(-EINVAL, light_control_apply(NULL));
 }
 
 TEST_CASE("render and apply frame reject NULL arguments", "[light_control]")
