@@ -86,6 +86,155 @@ TEST_CASE("random commands keep a valid state below full duty",
            FUZZ_PAYLOADS - accepted);
 }
 
+#define LIT(channel) (1U << (channel))
+
+static const uint8_t cmd_master_on[] = {LIGHT_CMD_SET_MASTER, 1};
+static const uint8_t cmd_red[] = {LIGHT_CMD_SET_GLOBAL, 255, 255, 0, 0};
+
+/** Handle a LIGHT_COMMAND like an application: validate, apply if accepted, light the LEDs. */
+static int receive(light_state_t *state, const uint8_t *command, uint16_t len)
+{
+    const int err = light_control_validate_command(command, len);
+
+    if (err != 0)
+        return err;
+    light_control_apply_command(state, command);
+    return light_control_apply(state);
+}
+
+/** Return a state from light_control_init(), switched on and set to red by commands. */
+static light_state_t red_by_commands(void)
+{
+    light_state_t state;
+
+    TEST_ASSERT_EQUAL_INT(0, light_control_init(&state));
+    TEST_ASSERT_EQUAL_INT(0, receive(&state, cmd_master_on, sizeof(cmd_master_on)));
+    TEST_ASSERT_EQUAL_INT(0, receive(&state, cmd_red, sizeof(cmd_red)));
+    return state;
+}
+
+static light_output_frame_t leds(void)
+{
+    light_output_frame_t frame;
+
+    TEST_ASSERT_EQUAL_INT(0, led_pwm_get_levels(frame.levels));
+    return frame;
+}
+
+/** Assert that the channels in lit, a mask of LIT() bits, are the only LEDs on. */
+static void assert_lit(unsigned lit)
+{
+    const light_output_frame_t frame = leds();
+
+    for (int ch = 0; ch < LED_PWM_CHANNEL_COUNT; ch++)
+    {
+        if (lit & LIT(ch))
+            TEST_ASSERT_GREATER_THAN_UINT16(0, frame.levels[ch]);
+        else
+            TEST_ASSERT_EQUAL_UINT16(0, frame.levels[ch]);
+    }
+}
+
+static void assert_payload(const light_state_t *state,
+                           const uint8_t expected[LIGHT_STATE_PAYLOAD_SIZE])
+{
+    uint8_t payload[LIGHT_STATE_PAYLOAD_SIZE];
+
+    TEST_ASSERT_EQUAL_INT(0, light_control_encode_state(state, payload));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(expected, payload, LIGHT_STATE_PAYLOAD_SIZE);
+}
+
+TEST_CASE("master on and red commands light red with FlameWarm", "[light_control][integration]")
+{
+    const light_state_t expected = {.master_on = true,
+                                    .global_mode = true,
+                                    .mix_policy = LIGHT_MIX_POLICY_COLOR_ACCURATE,
+                                    .global = {255, 255, 0, 0}};
+    const uint8_t payload[LIGHT_STATE_PAYLOAD_SIZE] = {1,   0x03, 255, 255, 0,   0,
+                                                       255, 255,  255, 255, 255, 255};
+    const light_state_t state = red_by_commands();
+    const light_output_frame_t on_leds = leds();
+    light_output_frame_t frame;
+
+    TEST_ASSERT_EQUAL_INT(0, light_control_render(&expected, &frame));
+    TEST_ASSERT_EQUAL_UINT16_ARRAY(frame.levels, on_leds.levels, LED_PWM_CHANNEL_COUNT);
+    assert_lit(LIT(LED_PWM_CHANNEL_RGB_RED) | LIT(LED_PWM_CHANNEL_FLAME_WARM));
+    assert_payload(&state, payload);
+}
+
+TEST_CASE("rejected commands keep the state payload and the LEDs", "[light_control][integration]")
+{
+    static const struct
+    {
+        uint8_t command[5];
+        uint16_t len;
+        int err;
+    } rejected[] = {
+        {{LIGHT_CMD_SET_GLOBAL, 255, 0, 0}, 4, -EMSGSIZE},
+        {{0x7F, 1}, 2, -EINVAL},
+        {{LIGHT_CMD_SET_MASTER, 2}, 2, -EINVAL},
+    };
+    light_state_t state = red_by_commands();
+    const light_output_frame_t before = leds();
+    uint8_t payload[LIGHT_STATE_PAYLOAD_SIZE];
+
+    TEST_ASSERT_EQUAL_INT(0, light_control_encode_state(&state, payload));
+    for (size_t i = 0; i < sizeof(rejected) / sizeof(rejected[0]); i++)
+    {
+        light_output_frame_t after;
+
+        TEST_ASSERT_EQUAL_INT(rejected[i].err,
+                              receive(&state, rejected[i].command, rejected[i].len));
+        after = leds();
+        assert_payload(&state, payload);
+        TEST_ASSERT_EQUAL_UINT16_ARRAY(before.levels, after.levels, LED_PWM_CHANNEL_COUNT);
+    }
+}
+
+TEST_CASE("master off command switches the LEDs off and keeps the color",
+          "[light_control][integration]")
+{
+    const uint8_t cmd_master_off[] = {LIGHT_CMD_SET_MASTER, 0};
+    const uint8_t payload[LIGHT_STATE_PAYLOAD_SIZE] = {1,   0x02, 255, 255, 0,   0,
+                                                       255, 255,  255, 255, 255, 255};
+    light_state_t state = red_by_commands();
+
+    TEST_ASSERT_EQUAL_INT(0, receive(&state, cmd_master_off, sizeof(cmd_master_off)));
+    assert_lit(0);
+    assert_payload(&state, payload);
+}
+
+TEST_CASE("LEDs follow the mode of the last command", "[light_control][integration]")
+{
+    /* FlameWarm and SkyBlue keep their light_control_init() brightness in per-strip mode. */
+    static const struct
+    {
+        uint8_t command[5];
+        uint16_t len;
+        unsigned lit;
+    } steps[] = {
+        {{LIGHT_CMD_SET_GLOBAL, 255, 0, 0, 255},
+         5,
+         LIT(LED_PWM_CHANNEL_RGB_BLUE) | LIT(LED_PWM_CHANNEL_SKY_BLUE)},
+        {{LIGHT_CMD_SET_RGB_STRIP, 255, 0, 255, 0},
+         5,
+         LIT(LED_PWM_CHANNEL_RGB_GREEN) | LIT(LED_PWM_CHANNEL_FLAME_WARM) |
+             LIT(LED_PWM_CHANNEL_SKY_BLUE)},
+        {{LIGHT_CMD_SET_GLOBAL_COLOR, 255, 0, 0},
+         4,
+         LIT(LED_PWM_CHANNEL_RGB_RED) | LIT(LED_PWM_CHANNEL_FLAME_WARM)},
+    };
+    light_state_t state;
+
+    TEST_ASSERT_EQUAL_INT(0, light_control_init(&state));
+    TEST_ASSERT_EQUAL_INT(0, receive(&state, cmd_master_on, sizeof(cmd_master_on)));
+    for (size_t i = 0; i < sizeof(steps) / sizeof(steps[0]); i++)
+    {
+        TEST_ASSERT_EQUAL_INT(0, receive(&state, steps[i].command, steps[i].len));
+        assert_lit(steps[i].lit);
+    }
+}
+
 #if !CONFIG_IDF_TARGET_LINUX
 
 #include <esp_timer.h>
