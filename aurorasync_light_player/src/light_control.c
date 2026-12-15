@@ -457,12 +457,10 @@ int light_control_encode_state(const light_state_t *state,
  */
 int light_control_validate_command(const uint8_t *command, uint16_t len)
 {
-    if (len == 0)
-        return -EMSGSIZE;
-
     if (command == NULL)
         return -EINVAL;
-
+    if (len == 0)
+        return -EMSGSIZE;
     switch (command[0])
     {
     case LIGHT_CMD_SET_MASTER:

@@ -194,8 +194,9 @@ int light_control_encode_state(const light_state_t *state,
  *
  * @param command LIGHT_COMMAND payload.
  * @param len Payload length.
- * @return 0 when valid, -EMSGSIZE on a wrong length, -EINVAL on an unknown
- *         opcode or an out-of-range value.
+ * @return 0 when valid, -EINVAL on a NULL payload whatever the length,
+ *         -EMSGSIZE on a wrong length, -EINVAL on an unknown opcode or an
+ *         out-of-range value.
  */
 int light_control_validate_command(const uint8_t *command, uint16_t len);
 
