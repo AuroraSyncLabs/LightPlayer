@@ -98,13 +98,28 @@ static uint16_t clamp_linear(uint32_t value)
  * BLE RGB and brightness values are app-facing sRGB/perceptual bytes. Scaling
  * the byte first keeps mixed-color hue stable at low brightness; multiplying
  * two already-linearized values makes secondary channels disappear too early.
+ *
+ * Unrounded, in 1/255 linear counts: the table is interpolated at component * brightness (#55).
  */
-static uint16_t apply_brightness(uint8_t component, uint8_t brightness)
+static uint32_t apply_brightness(uint8_t component, uint8_t brightness)
 {
-    uint8_t scaled_component =
-        (uint8_t)(((uint32_t)component * brightness + UINT8_MAX / 2U) / UINT8_MAX);
+    const uint32_t scaled = (uint32_t)component * brightness;
+    const uint32_t index = scaled / UINT8_MAX;
+    const uint32_t fraction = scaled % UINT8_MAX;
+    uint32_t level = (uint32_t)srgb_to_linear[index] * UINT8_MAX;
 
-    return srgb_to_linear[scaled_component];
+    /* fraction is 0 at index 255, the last entry. */
+    if (fraction != 0)
+        level += (uint32_t)(srgb_to_linear[index + 1] - srgb_to_linear[index]) * fraction;
+    return level;
+}
+
+/**
+ * @brief Round a level in 1/255 linear counts, from apply_brightness(), to linear counts.
+ */
+static uint16_t round_linear(uint32_t level)
+{
+    return (uint16_t)((level + UINT8_MAX / 2U) / UINT8_MAX);
 }
 
 /**
@@ -150,7 +165,7 @@ static uint16_t add_linear(uint16_t first, uint32_t second)
 /**
  * @brief Return value - reference when value is greater, otherwise zero.
  */
-static uint16_t subtract_if_greater(uint16_t value, uint16_t reference)
+static uint32_t subtract_if_greater(uint32_t value, uint32_t reference)
 {
     if (value <= reference)
         return 0;
@@ -198,7 +213,7 @@ static led_pwm_level_t single_pwm(uint8_t brightness, uint32_t gain)
  */
 static led_pwm_level_t rgb_pwm(uint8_t component, uint8_t brightness, uint32_t gain)
 {
-    const uint16_t level = apply_brightness(component, brightness);
+    const uint16_t level = round_linear(apply_brightness(component, brightness));
 
     return level_to_pwm(level, gain);
 }
@@ -229,9 +244,10 @@ static void mix_per_strip(const light_state_t *state, led_pwm_level_t levels[LED
 static void mix_global_max_brightness(const light_state_t *state,
                                       led_pwm_level_t levels[LED_PWM_CHANNEL_COUNT])
 {
-    const uint16_t red = apply_brightness(state->global.r, state->global.brightness);
-    const uint16_t green = apply_brightness(state->global.g, state->global.brightness);
-    const uint16_t blue = apply_brightness(state->global.b, state->global.brightness);
+    const uint16_t red = round_linear(apply_brightness(state->global.r, state->global.brightness));
+    const uint16_t green =
+        round_linear(apply_brightness(state->global.g, state->global.brightness));
+    const uint16_t blue = round_linear(apply_brightness(state->global.b, state->global.brightness));
 
     levels[LED_PWM_CHANNEL_RGB_RED] = level_to_pwm(red, CONFIG_LIGHT_PLAYER_RGB_RED_GAIN);
     levels[LED_PWM_CHANNEL_RGB_GREEN] = level_to_pwm(green, CONFIG_LIGHT_PLAYER_RGB_GREEN_GAIN);
@@ -247,19 +263,20 @@ static void mix_global_max_brightness(const light_state_t *state,
  * red that exceeds both green and blue. SkyBlue is added only for blue that
  * exceeds both red and green. This keeps white and balanced secondary colors
  * from being shifted by the duplicated single-color strips.
+ * Rounding only after the subtraction keeps the boosts from dropping as the brightness rises (#55).
  */
 static void mix_global_color_accurate(const light_state_t *state,
                                       led_pwm_level_t levels[LED_PWM_CHANNEL_COUNT])
 {
-    const uint16_t raw_red = apply_brightness(state->global.r, state->global.brightness);
-    const uint16_t raw_green = apply_brightness(state->global.g, state->global.brightness);
-    const uint16_t raw_blue = apply_brightness(state->global.b, state->global.brightness);
-    const uint16_t red_reference = MAX(raw_green, raw_blue);
-    const uint16_t blue_reference = MAX(raw_red, raw_green);
-    const uint16_t raw_red_boost = subtract_if_greater(raw_red, red_reference);
-    const uint16_t raw_blue_boost = subtract_if_greater(raw_blue, blue_reference);
-    const uint16_t red_base = raw_red - raw_red_boost;
-    const uint16_t blue_base = raw_blue - raw_blue_boost;
+    const uint32_t raw_red = apply_brightness(state->global.r, state->global.brightness);
+    const uint32_t raw_green = apply_brightness(state->global.g, state->global.brightness);
+    const uint32_t raw_blue = apply_brightness(state->global.b, state->global.brightness);
+    const uint32_t red_reference = MAX(raw_green, raw_blue);
+    const uint32_t blue_reference = MAX(raw_red, raw_green);
+    const uint16_t raw_red_boost = round_linear(subtract_if_greater(raw_red, red_reference));
+    const uint16_t raw_blue_boost = round_linear(subtract_if_greater(raw_blue, blue_reference));
+    const uint16_t red_base = round_linear(MIN(raw_red, red_reference));
+    const uint16_t blue_base = round_linear(MIN(raw_blue, blue_reference));
     uint32_t rgb_red_boost;
     uint32_t flamewarm_boost;
     uint32_t rgb_blue_boost;
@@ -272,7 +289,8 @@ static void mix_global_color_accurate(const light_state_t *state,
 
     levels[LED_PWM_CHANNEL_RGB_RED] =
         level_to_pwm(add_linear(red_base, rgb_red_boost), CONFIG_LIGHT_PLAYER_RGB_RED_GAIN);
-    levels[LED_PWM_CHANNEL_RGB_GREEN] = level_to_pwm(raw_green, CONFIG_LIGHT_PLAYER_RGB_GREEN_GAIN);
+    levels[LED_PWM_CHANNEL_RGB_GREEN] =
+        level_to_pwm(round_linear(raw_green), CONFIG_LIGHT_PLAYER_RGB_GREEN_GAIN);
     levels[LED_PWM_CHANNEL_RGB_BLUE] =
         level_to_pwm(add_linear(blue_base, rgb_blue_boost), CONFIG_LIGHT_PLAYER_RGB_BLUE_GAIN);
     levels[LED_PWM_CHANNEL_FLAME_WARM] =
