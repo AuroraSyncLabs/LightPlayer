@@ -15,13 +15,20 @@ Each bug a test caught is logged here: what was broken, the test that detected i
   red or blue boost jumps between 0 and one step as the brightness rises. A scan of 1.9 million colors finds a drop
   for 63% of them, up to 517 counts.
 - **Detected**: on 2026-11-06, while writing the test for #26: it failed on mixed colors. Mixing policies are
-  maintainers only and need a check on hardware, so the test keeps to white, red and blue until #55 is fixed.
+  maintainers only and need a check on hardware, so the test kept to white, red and blue until #55 was fixed.
 - **Output**: reproduced on 2026-12-15 at `756fa5a` (linux), with orange (255, 128, 0) added to the colors of the test.
   A level drops from 40 to 39 counts:
 
 ```
 test/test_light_control.c:106:higher brightness never lowers a level:FAIL: Expected 39 to be greater than or equal to 40. Function [light_control]
 ```
+
+- **Fix**: `apply_brightness()` keeps `component * brightness` unrounded and interpolates the sRGB table, in 1/255
+  linear counts. `mix_global_color_accurate()` computes the boosts and the bases from these values and rounds each
+  once, at the end, as suggested in the issue. The test now also covers orange, rgb (242, 0, 243) and
+  rgb (243, 242, 0). A host scan of every (dominant, larger other) pair at every brightness finds no drop in any
+  mode, with the default gains and four other sets. Before the fix, 30,524 of the 32,640 pairs had one, up to
+  517 counts.
 
 ## 2. A `NULL` payload is not always rejected (#31)
 
