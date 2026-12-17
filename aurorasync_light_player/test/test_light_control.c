@@ -465,10 +465,13 @@ TEST_CASE("max-brightness mode drives every channel of a color", "[light_control
     assert_lit(global_state(LIGHT_MIX_POLICY_MAX_BRIGHTNESS, 255, 255, 255), ALL_CHANNELS);
 }
 
+/* Regression test for #55: orange and the close components dropped FlameWarm or SkyBlue. */
 TEST_CASE("higher brightness never lowers a level", "[light_control]")
 {
-    /* Two close components make the color-accurate boosts dip by rounding: not tested. */
-    const light_rgb_state_t colors[] = {{0, 255, 255, 255}, {0, 255, 0, 0}, {0, 0, 0, 128}};
+    const light_rgb_state_t colors[] = {
+        {0, 255, 255, 255}, {0, 255, 0, 0},   {0, 0, 0, 128},
+        {0, 255, 128, 0},   {0, 242, 0, 243}, {0, 243, 242, 0},
+    };
     light_state_t state = init_state();
 
     state.master_on = true;
