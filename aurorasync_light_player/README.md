@@ -41,7 +41,18 @@ The [examples](examples/) show the default wiring.
     ```bash
     idf.py add-dependency aurorasynclabs/aurorasync_light_player
     ```
-4. Edit LIGHT_PLAYER_PWM_GPIO_* values for your usage.
+4. Run `idf.py menuconfig` and open **Component config > Light player > PWM (LEDC) outputs**.
+   Match each channel to the wiring on your board, then save and exit. Choose output-capable GPIOs
+   for your target. The PWM menu is hidden on the Linux target.
+
+    | Channel | Kconfig option | Default GPIO |
+    | --- | --- | --- |
+    | RGB red | `LIGHT_PLAYER_PWM_GPIO_RGB_RED` | 14 |
+    | RGB green | `LIGHT_PLAYER_PWM_GPIO_RGB_GREEN` | 15 |
+    | RGB blue | `LIGHT_PLAYER_PWM_GPIO_RGB_BLUE` | 16 |
+    | FlameWarm | `LIGHT_PLAYER_PWM_GPIO_FLAME_WARM` | 17 |
+    | SkyBlue | `LIGHT_PLAYER_PWM_GPIO_SKY_BLUE` | 19 |
+
 5. Build and flash.
     ```bash
     # Build
