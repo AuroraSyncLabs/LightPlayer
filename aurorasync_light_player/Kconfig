@@ -122,22 +122,32 @@ config LIGHT_PLAYER_PWM_FREQ_HZ
 config LIGHT_PLAYER_PWM_GPIO_RGB_RED
     int "RGB red LEDC GPIO"
     default 14
+    help
+      GPIO driving the RGB red LED channel. Choose an output-capable pin on your target.
 
 config LIGHT_PLAYER_PWM_GPIO_RGB_GREEN
     int "RGB green LEDC GPIO"
     default 15
+    help
+      GPIO driving the RGB green LED channel. Choose an output-capable pin on your target.
 
 config LIGHT_PLAYER_PWM_GPIO_RGB_BLUE
     int "RGB blue LEDC GPIO"
     default 16
+    help
+      GPIO driving the RGB blue LED channel. Choose an output-capable pin on your target.
 
 config LIGHT_PLAYER_PWM_GPIO_FLAME_WARM
     int "FlameWarm LEDC GPIO"
     default 17
+    help
+      GPIO driving the FlameWarm LED channel. Choose an output-capable pin on your target.
 
 config LIGHT_PLAYER_PWM_GPIO_SKY_BLUE
     int "SkyBlue LEDC GPIO"
     default 19
+    help
+      GPIO driving the SkyBlue LED channel. Choose an output-capable pin on your target.
 
 endmenu
 
