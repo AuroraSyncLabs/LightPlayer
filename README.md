@@ -60,6 +60,10 @@ idf.py add-dependency aurorasynclabs/aurorasync_light_player
 
 Thanks to everyone who contributed to the project!
 
+Hugo Payet (EPITECH Paris) ran the [reproducibility test of 2026-10-28](docs/reproducibility-test/reproducibility-test-001.md)
+on a clean machine, from the documentation alone. The two blockers found that day were fixed in
+[#40](https://github.com/AuroraSyncLabs/LightPlayer/pull/40) and [#41](https://github.com/AuroraSyncLabs/LightPlayer/pull/41).
+
 <div align="center">
 
 [![Contributors](https://contrib.rocks/image?repo=AuroraSyncLabs/LightPlayer)](https://github.com/AuroraSyncLabs/LightPlayer/graphs/contributors)
