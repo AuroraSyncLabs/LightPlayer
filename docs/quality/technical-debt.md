@@ -36,26 +36,20 @@ M 2 to 3 days, L 4 to 7 days. They are estimates, made before starting the work.
 | 12 | The phone is not authenticated before an update: any nearby device can pair and send a signed image, even an older one. | The protocol has to change, and the phone application with it.                               | L, 5 days | [BleOTA#6](https://github.com/AuroraSyncLabs/BleOTA/issues/6) |
 | 13 | The transfer is not bound to the connection that started it.                                                            | It only matters when the application accepts several connections. The change breaks the API. | M         | [BleOTA#7](https://github.com/AuroraSyncLabs/BleOTA/issues/7) |
 
-## Light player release
-
-| #  | What to fix                                                                                                                                                                           | Why it is not done                                                                                                                                                                            | Cost | Tracking |
-|----|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|------|----------|
-| 14 | The published version, 2.2.0, dates from 2026-10-20. It does not have the fixes merged since: `NULL` payload, timer leak on a second init, brightness lowering FlameWarm and SkyBlue. | The next version is a major one: `light_player_module_init()` now returns an error. It needs the manual check of the light on a board first. Planned for 2026-12-23, once this log is merged. | XS   | None     |
-
 ## Total
 
-| Size | Items                   | Days        |
-|------|-------------------------|-------------|
-| XS   | 7: 2, 3, 5, 6, 7, 8, 14 | Less than 7 |
-| S    | 2: 1, 4                 | 2           |
-| M    | 3: 9, 10, 13            | 8 to 9      |
-| L    | 2: 11, 12               | 10          |
+| Size | Items               | Days        |
+|------|---------------------|-------------|
+| XS   | 6: 2, 3, 5, 6, 7, 8 | Less than 6 |
+| S    | 2: 1, 4             | 2           |
+| M    | 3: 9, 10, 13        | 8 to 9      |
+| L    | 2: 11, 12           | 10          |
 
-So 20 to 21 days, plus 7 tasks of less than a day each.
+So 20 to 21 days, plus 6 tasks of less than a day each.
 
 ## Order
 
-1. Items 14 and 8: under a day each. The first gives users the fixes, the second keeps coverage from going down again.
+1. Item 8: under a day, and it keeps coverage from going down again.
 2. Items 1 to 3: they remove the crashes we know about.
 3. Items 9 and 10 together, then 4, which needs the same fake timer to be tested.
 4. Item 12, before any product uses BleOTA outside the team.
