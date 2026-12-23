@@ -5,7 +5,7 @@ Each bug a test caught is logged here: what was broken, the test that detected i
 
 | Date       | What was broken                                                                       | Detected by                                                 | Issue                                                          | Fix       |
 |------------|---------------------------------------------------------------------------------------|-------------------------------------------------------------|----------------------------------------------------------------|-----------|
-| 2026-11-06 | Color-accurate mixing lowers FlameWarm or SkyBlue when the brightness rises           | [`higher brightness never lowers a level`][control]         | [#55](https://github.com/AuroraSyncLabs/LightPlayer/issues/55) | Open      |
+| 2026-11-06 | Color-accurate mixing lowers FlameWarm or SkyBlue when the brightness rises           | [`higher brightness never lowers a level`][control]         | [#55](https://github.com/AuroraSyncLabs/LightPlayer/issues/55) | `e65510c` |
 | 2026-12-15 | `light_control_validate_command()` does not return `-EINVAL` on every `NULL` payload | [`validate rejects a NULL payload`][control]                | [#31](https://github.com/AuroraSyncLabs/LightPlayer/issues/31) | `1c1967e` |
 | 2026-12-15 | A second `light_player_module_init()` leaks a timer                                   | [`second init keeps the timer and loses no memory`][player] | [#32](https://github.com/AuroraSyncLabs/LightPlayer/issues/32) | `b9d4b29` |
 
